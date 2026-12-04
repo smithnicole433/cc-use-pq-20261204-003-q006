@@ -1,14 +1,16 @@
 import { roster } from '../domain/roster.mjs';
-import { envelope } from '../domain/protocol.mjs';
+import { envelope, kitKinds } from '../domain/protocol.mjs';
 import { approve, propose, revoke, suspend } from '../distribution/catalog.mjs';
 import { acceptDeliveryFile } from '../distribution/intake.mjs';
 import { acceptReceipt } from '../distribution/receipts.mjs';
 import { closeCase, openCase } from '../distribution/cases.mjs';
+import { recognizeKit } from '../distribution/kits.mjs';
 import { instant, requireThat, shape } from '../domain/values.mjs';
 
 const operations = {
   proposal: propose, approval: approve, suspension: suspend, revocation: revoke,
   receipt: acceptReceipt, 'case-open': openCase, 'case-close': closeCase,
+  ...Object.fromEntries(kitKinds.map((kind) => [kind, recognizeKit])),
 };
 
 export function reduce(state, operation, receivedText) {
@@ -21,7 +23,7 @@ export function reduce(state, operation, receivedText) {
     return {
       state: {
         roster: authority, releases: {}, versions: {}, revocations: {}, lanes: {},
-        cases: {}, caseOrigins: {}, lastReceipt: received,
+        cases: {}, caseOrigins: {}, kits: {}, lastReceipt: received,
       },
       result: {
         state: 'initialized',

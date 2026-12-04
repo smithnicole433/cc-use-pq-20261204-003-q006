@@ -3,6 +3,9 @@ import { coverage, deliveryHistory, rollout } from './reconciliation.mjs';
 import { catalogEntry, releaseById } from '../distribution/catalog.mjs';
 import { findReceipt, laneFor, readiness } from '../distribution/receipts.mjs';
 import {
+  evaluateKitSite, kitById, kitRollup, kitsForRelease, kitsForSite, listKits,
+} from '../distribution/kits.mjs';
+import {
   compare, id, instant, integer, own, requireThat, shape,
 } from '../domain/values.mjs';
 
@@ -22,12 +25,28 @@ function paginate(items, { limit }, key) {
 
 export function station(state, query, at) {
   shape(query, '站点核验', ['site', 'channel']);
-  return readiness(state, id(query.site), id(query.channel), at);
+  return { ...readiness(state, id(query.site), id(query.channel), at),
+    kits: kitsForSite(state, id(query.site), at) };
 }
 
 export function release(state, query, at) {
   shape(query, '课件查询', ['release']);
-  return catalogEntry(state, releaseById(state, id(query.release)), at);
+  const entry = catalogEntry(state, releaseById(state, id(query.release)), at);
+  return { ...entry, kits: kitsForRelease(state, entry.id) };
+}
+
+// 成套课件查询：带 kit+site 返回单站套件核对（含缺什么）；只带 kit 返回全部适用站点 rollup；
+// 不带 kit 则列出全部套件（可按 site 过滤）。kit / kits 等名称为同一办理视图的别名。
+export function kitView(state, query, at) {
+  shape(query, '成套课件查询', [], ['kit', 'site', 'limit', 'after']);
+  if (query.kit === undefined || query.kit === null) {
+    return listKits(state, query, at);
+  }
+  const kit = kitById(state, id(query.kit, '套件号'));
+  if (query.site !== undefined && query.site !== null) {
+    return evaluateKitSite(state, kit, id(query.site, '站点'), at);
+  }
+  return kitRollup(state, kit, at, query);
 }
 
 export function fleet(state, query, at) {
@@ -84,6 +103,8 @@ export function cases(state, query) {
 
 const views = { station, release, fleet, receipt, case: caseDetails, cases, coverage, rollout, trust, withdrawal,
   'delivery-history': deliveryHistory,
+  kit: kitView, kits: kitView, 'kit-status': kitView, 'kit-site': kitView, 'kit-fleet': kitView,
+  bundle: kitView, bundles: kitView, 'bundle-status': kitView, suite: kitView, combo: kitView,
 };
 
 export function readState(state, kind, query, at) {

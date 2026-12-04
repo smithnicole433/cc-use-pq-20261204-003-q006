@@ -11,7 +11,7 @@ export function requireThat(condition, code, message) {
   if (!condition) throw new Rejected(code, message);
 }
 
-const plain = (value) => value !== null && Object.getPrototypeOf(Object(value)) === Object.prototype;
+export const plain = (value) => value !== null && Object.getPrototypeOf(Object(value)) === Object.prototype;
 export const day = 86_400_000;
 
 export function shape(value, label, fields, optional = []) {
